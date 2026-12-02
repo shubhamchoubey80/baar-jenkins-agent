@@ -1,10 +1,13 @@
-FROM ubuntu:24.04
+
+# Use Jenkins inbound agent with Java 21
+FROM jenkins/inbound-agent:jdk21
+
+USER root
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# System dependencies
+# Install system dependencies and ICU
 RUN apt-get update && apt-get install -y \
-    openjdk-21-jdk \
     maven \
     curl \
     wget \
@@ -16,17 +19,24 @@ RUN apt-get update && apt-get install -y \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Node.js 22
+# Install Node.js 22
 RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
-    apt-get install -y nodejs
+    apt-get update && \
+    apt-get install -y nodejs && \
+    rm -rf /var/lib/apt/lists/*
 
-# Enable Corepack and pnpm
+# Enable Corepack and install pnpm
 RUN corepack enable && \
     corepack prepare pnpm@11.1.1 --activate
 
-ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-ENV PATH="${JAVA_HOME}/bin:${PATH}"
+# Verify dependencies during image build
+RUN java -version && \
+    mvn -version && \
+    node -v && \
+    pnpm -v && \
+    ldconfig -p | grep libicu
 
-WORKDIR /workspace
+# Return to Jenkins user
+USER jenkins
 
-CMD ["sleep", "infinity"]
+WORKDIR /home/jenkins/agent
